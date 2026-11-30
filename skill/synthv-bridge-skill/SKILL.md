@@ -158,6 +158,25 @@ depends on these:
 - Artistic intent belongs to the user. The bridge applies explicit values; it
   does not decide how a phrase should sound.
 
+## 9. Audio-capable hosts
+
+If the host can inspect audio directly (from local exports, reference tracks,
+or an external process-loopback capture tool), keep perceptual listening and
+deterministic Bridge state cleanly separated:
+
+- **Align audio windows to SynthV timing.** Use `sv_query` (`convert_time`,
+  `get_phrase_context`, `get_computed_group_data`) to map seconds in a short
+  phrase clip (typically 8–20 s) to exact 1-based `noteIndex` values, blicks,
+  and computed phonemes before proposing edits.
+- **Coordinate playback and re-checks.** Use `sv_ui` (`playback`) to `seek` or
+  `loop` a phrase, or leave playback control to an external capture helper when
+  capturing A/B clips, then reread a fresh `writeIntent` Context before
+  applying the next `sv_command`.
+- **Keep existing hard boundaries.** Audio perception never replaces Vocal Mode
+  onboarding (never guess singer identity or untouched singing styles from
+  audio), never bypasses `contextId`/fingerprint guards, and never replaces the
+  user as final artistic authority.
+
 ## References
 
 - `references/actions.md` — the full action catalog by tool
