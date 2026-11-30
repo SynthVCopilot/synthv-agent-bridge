@@ -3,8 +3,20 @@
 [English](README.md) | [简体中文](README_CN.md)
 
 A local [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server
-that lets AI clients such as Codex and Claude Code read and edit the project
-open in **Synthesizer V Studio 2 Pro**.
+that lets AI clients such as Gemini, Codex, and Claude Code read and edit the
+project open in **Synthesizer V Studio 2 Pro**.
+
+> [!IMPORTANT]
+> **v0.4.0 Major Release Announcement — Native Audio-Modality Support (Gemini & Audio-Capable Hosts)**
+>
+> Alongside Protocol v3 and the host-neutral six-tool runtime, **v0.4.0** adds
+> first-class audio-in-the-loop workflows for **Gemini** and other native
+> audio-capable MCP hosts: aligning short captured or exported vocal clips with
+> `convert_time`, `get_phrase_context`, `get_computed_group_data`, and
+> `sv_ui.playback` while keeping the Bridge deterministic, offline, and
+> client-neutral. See [SKILL.md](skill/synthv-bridge-skill/SKILL.md),
+> [responsibility boundaries](docs/responsibility-boundaries.md), and
+> [example prompts](examples/prompts.md).
 
 - Works through SynthV's public Lua scripting API. It never parses or rewrites
   `.svp` files.
