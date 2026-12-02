@@ -4,6 +4,11 @@ All notable changes will be documented in this file.
 
 ## Unreleased
 
+### Security
+
+- Refreshed `cross-spawn` from `7.0.6` to `7.1.2` in `package-lock.json` to
+  clear advisory `GHSA-ghv9-86vm-4v8m` caught by CI `npm audit`.
+
 ### Documentation
 
 - Documented responsibility boundaries and timing, coordinate, async-read,
