@@ -3,26 +3,21 @@
 [English](README.md) | [简体中文](README_CN.md)
 
 A local [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server
-that lets AI clients such as Gemini, Codex, and Claude Code read and edit the
-project open in **Synthesizer V Studio 2 Pro**.
-
-> [!IMPORTANT]
-> **v0.4.0 Major Release Announcement — Native Audio-Modality Support (Gemini & Audio-Capable Hosts)**
->
-> Alongside Protocol v3 and the host-neutral six-tool runtime, **v0.4.0** adds
-> first-class audio-in-the-loop workflows for **Gemini** and other native
-> audio-capable MCP hosts: aligning short captured or exported vocal clips with
-> `convert_time`, `get_phrase_context`, `get_computed_group_data`, and
-> `sv_ui.playback` while keeping the Bridge deterministic, offline, and
-> client-neutral. See [SKILL.md](skill/synthv-bridge-skill/SKILL.md),
-> [responsibility boundaries](docs/responsibility-boundaries.md), and
-> [example prompts](examples/prompts.md).
+that lets any stdio MCP host read and edit the project open in **Synthesizer V
+Studio 2 Pro**.
 
 - Works through SynthV's public Lua scripting API. It never parses or rewrites
   `.svp` files.
 - Stays local. It opens no network port and calls no AI API.
 - Fails closed. Every write checks fresh host state, creates one SynthV Undo
   record and verifies the result.
+
+For audio-capable MCP hosts, perceptual listening stays in the Agent layer while
+the Bridge neither reads nor returns audio; see
+[responsibility boundaries](docs/responsibility-boundaries.md),
+[SKILL.md §9](skill/synthv-bridge-skill/SKILL.md#9-audio-capable-hosts), and
+[`SynthVCopilot/SKILLS`](https://github.com/SynthVCopilot/SKILLS) for artistic
+listening workflows.
 
 **Video demo:** [SynthV Agent Bridge on Bilibili](https://www.bilibili.com/video/BV1kU3P6LEoF)
 

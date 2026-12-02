@@ -4,15 +4,13 @@ All notable changes will be documented in this file.
 
 ## Unreleased
 
-### v0.4.0 — Gemini & Audio-Capable Host Workflows
+### Documentation
 
-- Added closed-loop audio-capable host workflows for **Gemini** and other native
-  audio-understanding MCP clients in `skill/synthv-bridge-skill/SKILL.md`,
+- Documented responsibility boundaries and timing, coordinate, async-read,
+  playback-tracking, and audio-rights invariants for audio-capable MCP hosts in
   `docs/responsibility-boundaries.md`, `docs/responsibility-boundaries_cn.md`,
-  and `examples/prompts.md`.
-- Clarified responsibility boundaries: perceptual audio diagnosis belongs to the
-  Agent layer, the Runtime remains deterministic, offline, and client-neutral,
-  and the user remains the final artistic authority.
+  and `skill/synthv-bridge-skill/SKILL.md`, keeping the Runtime deterministic,
+  offline, audio-free, and client-neutral.
 
 ## 0.3.2 - 2026-11-03
 

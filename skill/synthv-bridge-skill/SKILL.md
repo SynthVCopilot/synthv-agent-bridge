@@ -160,22 +160,39 @@ depends on these:
 
 ## 9. Audio-capable hosts
 
-If the host can inspect audio directly (from local exports, reference tracks,
-or an external process-loopback capture tool), keep perceptual listening and
-deterministic Bridge state cleanly separated:
+The Bridge neither reads nor returns audio; artistic listening and critique
+workflows belong in `SynthVCopilot/SKILLS`. When an audio-capable host inspects
+audio alongside Bridge calls, keep perceptual listening and deterministic
+Bridge state separated and obey these timing, coordinate, and rights rules:
 
-- **Align audio windows to SynthV timing.** Use `sv_query` (`convert_time`,
-  `get_phrase_context`, `get_computed_group_data`) to map seconds in a short
-  phrase clip (typically 8–20 s) to exact 1-based `noteIndex` values, blicks,
-  and computed phonemes before proposing edits.
-- **Coordinate playback and re-checks.** Use `sv_ui` (`playback`) to `seek` or
-  `loop` a phrase, or leave playback control to an external capture helper when
-  capturing A/B clips, then reread a fresh `writeIntent` Context before
-  applying the next `sv_command`.
-- **Keep existing hard boundaries.** Audio perception never replaces Vocal Mode
-  onboarding (never guess singer identity or untouched singing styles from
-  audio), never bypasses `contextId`/fingerprint guards, and never replaces the
-  user as final artistic authority.
+- **Convert clip-relative seconds to project-absolute time.** `get_phrase_context`
+  (`startSeconds`/`endSeconds`), `sv_ui` (`playback`), and `convert_time` use
+  project-absolute time based on the project tempo map, whereas a clipped audio
+  file starts at `0`. Map clip timestamps only when the clip's absolute start in
+  the project is known (from the export range, or from `sv_ui` `playback`
+  `status` read right before capture) via `projectSeconds = clipStart + clipSeconds`.
+  External reference recordings with an independent start or tempo cannot be
+  mapped with `convert_time` and must be aligned by lyrics or by ear.
+- **Keep Group-local coordinates straight.** `convert_time` returns
+  project-absolute blicks, while a note's `onset` and automation point
+  `position` are local to the Group (§3). Compare converted times against
+  `absoluteOnset`, and subtract the Group Reference's `timeOffset` before
+  writing note `onset` or automation positions so non-zero Groups do not shift.
+- **Check asynchronous computed data.** `get_computed_group_data` is
+  asynchronous (`Computation may still be pending`). Immediately after an edit
+  it can return stale or empty phonemes and pitch; check the pending state and
+  re-read before relying on it for alignment.
+- **Track playhead around external capture.** If an external capture helper
+  drives playback, the Agent does not receive `sv_ui` playback output
+  automatically. Call `sv_ui` (`playback`, `operation: "status"`) before and
+  after each capture, record that playhead alongside the clip as `clipStart`,
+  and reread a fresh `writeIntent` Context before the next `sv_command`.
+- **Keep rights and existing hard boundaries.** Only use audio the user confirms
+  they have the right to use (such as the user's own exports or recordings).
+  Audio perception never replaces Vocal Mode onboarding (never guess singer
+  identity or untouched singing styles from audio), never bypasses
+  `contextId`/fingerprint guards, and never replaces the user as final artistic
+  authority.
 
 ## References
 

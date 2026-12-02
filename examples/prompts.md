@@ -105,17 +105,3 @@ automatically tunes, verifies, and loops the example.
 - Seek to the first selected note and play, then return SynthV's observed
   playback status and playhead rather than only echoing the request.
 - Loop the selected phrase after converting its blick range to seconds from the project time axis.
-
-## Audio-guided workflows (audio-capable hosts)
-
-- Listen to the provided 12-second reference vocal clip for this chorus phrase,
-  map the exact seconds to the current Group's notes via `convert_time` and
-  `get_phrase_context`, and propose a single `apply_group_tuning` plan without
-  guessing any unconfirmed Vocal Mode names.
-- Inspect the captured or exported dry vocal clip for pronunciation, pitch
-  scoop, and tension artifacts, align any offending syllables to `noteIndex`
-  and `get_note_phoneme_data`, apply one bounded adjustment with fresh guards,
-  and compare before/after clips.
-- Listen to the original vocal clip alongside `get_track_notes` and the supplied
-  LRC lines to disambiguate melismas, polyphones, and dual-note overlaps before
-  previewing a `fit_lyrics` / `edit_notes` table for confirmation.

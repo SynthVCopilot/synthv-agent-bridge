@@ -3,23 +3,18 @@
 [English](README.md) | [简体中文](README_CN.md)
 
 这是一个本地 [Model Context Protocol（MCP）](https://modelcontextprotocol.io/)
-服务器，让 Gemini、Codex、Claude Code 等 AI 客户端读取和编辑当前在
+服务器，让任意支持 stdio 的 MCP 宿主读取和编辑当前在
 **Synthesizer V Studio 2 Pro** 中打开的工程。
-
-> [!IMPORTANT]
-> **v0.4.0 重大版本公告 — 新增 Gemini 等原生音频模态支持**
->
-> 在保持协议 v3 与宿主中立 6 工具架构稳定的基础上，**v0.4.0** 正式加入面向
-> **Gemini** 及其他具备原生音频理解能力的 MCP 宿主的听觉闭环工作流：将外部捕
-> 获或导出的短窗人声片段通过 `convert_time`、`get_phrase_context`、
-> `get_computed_group_data` 与 `sv_ui.playback` 精确锚定到工程音符，同时维持
-> Bridge 离线、确定性执行与品牌中立。详见 [内置技能](skill/synthv-bridge-skill/SKILL.md)、
-> [职责边界](docs/responsibility-boundaries_cn.md) 与 [请求示例](examples/prompts.md)。
 
 - 只通过 SynthV 公开的 Lua 脚本 API 工作，从不解析或改写 `.svp` 文件。
 - 完全本地运行：不开网络端口，也不调用任何 AI API。
 - 出错即停：每次写入都会先核对最新的工程状态，只产生一条 SynthV 撤销记录，
   写完再读回校验。
+
+对于具备音频理解能力的 MCP 宿主，听觉判断留在 Agent 层，Bridge 本身既不读取也
+不返回音频；边界与时间轴约束见[职责边界](docs/responsibility-boundaries_cn.md)和
+[SKILL.md §9](skill/synthv-bridge-skill/SKILL.md#9-audio-capable-hosts)，艺术听
+审工作流见 [`SynthVCopilot/SKILLS`](https://github.com/SynthVCopilot/SKILLS)。
 
 **视频演示：** [在哔哩哔哩观看](https://www.bilibili.com/video/BV1kU3P6LEoF)
 
