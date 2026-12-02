@@ -3,13 +3,18 @@
 [English](README.md) | [简体中文](README_CN.md)
 
 这是一个本地 [Model Context Protocol（MCP）](https://modelcontextprotocol.io/)
-服务器，让 Codex、Claude Code 等 AI 客户端读取和编辑当前在
+服务器，让任意支持 stdio 的 MCP 宿主读取和编辑当前在
 **Synthesizer V Studio 2 Pro** 中打开的工程。
 
 - 只通过 SynthV 公开的 Lua 脚本 API 工作，从不解析或改写 `.svp` 文件。
 - 完全本地运行：不开网络端口，也不调用任何 AI API。
 - 出错即停：每次写入都会先核对最新的工程状态，只产生一条 SynthV 撤销记录，
   写完再读回校验。
+
+对于具备音频理解能力的 MCP 宿主，听觉判断留在 Agent 层，Bridge 本身既不读取也
+不返回音频；边界与时间轴约束见[职责边界](docs/responsibility-boundaries_cn.md)和
+[SKILL.md §9](skill/synthv-bridge-skill/SKILL.md#9-audio-capable-hosts)，艺术听
+审工作流见 [`SynthVCopilot/SKILLS`](https://github.com/SynthVCopilot/SKILLS)。
 
 **视频演示：** [在哔哩哔哩观看](https://www.bilibili.com/video/BV1kU3P6LEoF)
 

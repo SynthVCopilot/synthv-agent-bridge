@@ -4,6 +4,19 @@ All notable changes will be documented in this file.
 
 ## Unreleased
 
+### Security
+
+- Refreshed `cross-spawn` from `7.0.6` to `7.1.2` in `package-lock.json` to
+  clear advisory `GHSA-ghv9-86vm-4v8m` caught by CI `npm audit`.
+
+### Documentation
+
+- Documented responsibility boundaries and timing, coordinate, async-read,
+  playback-tracking, and audio-rights invariants for audio-capable MCP hosts in
+  `docs/responsibility-boundaries.md`, `docs/responsibility-boundaries_cn.md`,
+  and `skill/synthv-bridge-skill/SKILL.md`, keeping the Runtime deterministic,
+  offline, audio-free, and client-neutral.
+
 ## 0.3.2 - 2026-11-03
 
 ### Added

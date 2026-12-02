@@ -158,6 +158,42 @@ depends on these:
 - Artistic intent belongs to the user. The bridge applies explicit values; it
   does not decide how a phrase should sound.
 
+## 9. Audio-capable hosts
+
+The Bridge neither reads nor returns audio; artistic listening and critique
+workflows belong in `SynthVCopilot/SKILLS`. When an audio-capable host inspects
+audio alongside Bridge calls, keep perceptual listening and deterministic
+Bridge state separated and obey these timing, coordinate, and rights rules:
+
+- **Convert clip-relative seconds to project-absolute time.** `get_phrase_context`
+  (`startSeconds`/`endSeconds`), `sv_ui` (`playback`), and `convert_time` use
+  project-absolute time based on the project tempo map, whereas a clipped audio
+  file starts at `0`. Map clip timestamps only when the clip's absolute start in
+  the project is known (from the export range, or from `sv_ui` `playback`
+  `status` read right before capture) via `projectSeconds = clipStart + clipSeconds`.
+  External reference recordings with an independent start or tempo cannot be
+  mapped with `convert_time` and must be aligned by lyrics or by ear.
+- **Keep Group-local coordinates straight.** `convert_time` returns
+  project-absolute blicks, while a note's `onset` and automation point
+  `position` are local to the Group (§3). Compare converted times against
+  `absoluteOnset`, and subtract the Group Reference's `timeOffset` before
+  writing note `onset` or automation positions so non-zero Groups do not shift.
+- **Check asynchronous computed data.** `get_computed_group_data` is
+  asynchronous (`Computation may still be pending`). Immediately after an edit
+  it can return stale or empty phonemes and pitch; check the pending state and
+  re-read before relying on it for alignment.
+- **Track playhead around external capture.** If an external capture helper
+  drives playback, the Agent does not receive `sv_ui` playback output
+  automatically. Call `sv_ui` (`playback`, `operation: "status"`) before and
+  after each capture, record that playhead alongside the clip as `clipStart`,
+  and reread a fresh `writeIntent` Context before the next `sv_command`.
+- **Keep rights and existing hard boundaries.** Only use audio the user confirms
+  they have the right to use (such as the user's own exports or recordings).
+  Audio perception never replaces Vocal Mode onboarding (never guess singer
+  identity or untouched singing styles from audio), never bypasses
+  `contextId`/fingerprint guards, and never replaces the user as final artistic
+  authority.
+
 ## References
 
 - `references/actions.md` — the full action catalog by tool

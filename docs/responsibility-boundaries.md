@@ -13,6 +13,7 @@ result, and the user makes the final listening decision.
 | Work | Owner | Reason |
 |---|---|---|
 | Understand user intent, lyric emotion, and singing style | Agent | Requires language and musical-semantic judgment |
+| Inspect user-authorized exported, captured, or recorded audio clips in audio-capable hosts to diagnose phrasing and pronunciation issues | Agent | Perceptual acoustic/musical diagnosis belongs to the Agent; the Bridge neither reads nor returns audio and never replaces final user judgment |
 | Decide which words to strengthen, soften, lengthen, or connect with pitch transitions | Agent | This is an artistic decision |
 | Ask for the current Vocal and every Vocal Mode name | Agent + user | The official API cannot read Vocal identity or enumerate untouched default-only Vocal Modes |
 | Decide whether to tune a short phrase or a larger scope | Agent | Depends on the goal, review cost, and token budget |
@@ -36,7 +37,15 @@ result, and the user makes the final listening decision.
 ### Agent
 
 The Agent may analyze lyrics, propose phrasing, choose exact note/phoneme/
-automation targets, and provide explicit values. It must not guess a Vocal or
+automation targets, and provide explicit values; in an audio-capable host it
+may also listen to bounded audio clips that the user confirms they have the
+right to use (such as the user's own exports, recordings, or externally
+captured project playback) to diagnose pronunciation, pitch-entry, or dynamic
+issues before translating them into explicit Bridge edits. Mapping clip
+timestamps to SynthV timing requires the clip's known project start offset
+(`projectSeconds = clipStart + clipSeconds`); external reference recordings
+with an independent timeline are aligned by lyrics or by ear rather than with
+`convert_time`. It must not guess a Vocal or
 untouched Vocal Mode names. It reads only the intended target, prefers one
 related batch, and rereads after stale-state or session-change errors.
 When the user requests token-saving mode, an ordinary successful command with
@@ -84,8 +93,11 @@ before that dependent step executes.
 SynthV is the project-state authority. The user selects the intended Group and
 Vocal, provides otherwise unreadable Vocal Mode names, listens to previews,
 decides whether the result fits the song, confirms the right to import a local
-score, manually reviews non-main Vocals after a detached track clone, and uses
-SynthV Undo when needed. A transaction's single undo record is a recovery
+score or supply audio clips for Agent listening, manually reviews non-main
+Vocals after a detached track clone, and uses SynthV Undo when needed. Even
+when an audio-capable host runs perceptual A/B self-checks, the Agent uses only
+audio the user confirms they have the right to use, and the user remains the
+final artistic authority. A transaction's single undo record is a recovery
 boundary, not an automatic rollback promise.
 
 ## Batch-operation rule
