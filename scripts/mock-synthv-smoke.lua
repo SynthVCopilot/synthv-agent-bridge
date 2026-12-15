@@ -1159,6 +1159,39 @@ assert(currentGroupVoice:find('"groupIndex":1',1,true),"current Group voice did 
 assert(currentGroupVoice:find('"currentEditorGroup":true',1,true),"current Group selection context was not returned")
 local currentGroupVoiceFingerprint=extractJsonString(currentGroupVoice,"referenceFingerprint")
 callWrite("set_group_voice",'{"trackIndex":1,"groupIndex":1,"referenceFingerprint":"'..escape(currentGroupVoiceFingerprint)..'","requireCurrentEditorGroup":true,"vocalModes":[{"name":"Soft","pitch":0}]}')
+do
+    local ref = project.tracks[1].refs[1]
+    local locator = '{"trackIndex":1,"groupIndex":1,'
+    local undoBefore = project.undo
+    for _, invalid in ipairs({
+        '{"singer":"Another voice"}', '{"paramLoudness":-4,"unknown":1}', '{}',
+        '{"vocalModeParams":{"Soft":{"pitch":151}}}', '{"vocalModeParams":{"Soft":{"name":"Other","pitch":1}}}'
+    }) do
+        callExpectError("update_group", locator .. '"muted":true,"voice":' .. invalid .. '}', "INVALID_ARGUMENT")
+    end
+    assert(project.undo == undoBefore and not ref.muted and ref.voice.paramLoudness == 0,
+        "invalid reference Voice must reject the entire request before Undo")
+
+    local requested = locator .. '"voice":{"paramLoudness":-4,"vocalModeParams":{"Soft":{"pitch":20}},"singers":2}}'
+    local setter = ref.setVoice
+    function ref:setVoice(_) end -- The live host silently ignores a write accepted on the clone.
+    local failure = callExpectError("update_group", requested, "HOST_POSTCONDITION_FAILED")
+    ref.setVoice = setter
+    assert(failure:find('"undoRequired":true', 1, true) and project.undo == undoBefore + 1,
+        "failed live Voice verification must report the open Undo record")
+    local changed = callWrite("update_group", requested)
+    assert(changed:find('"changedCount":1', 1, true) and ref.voice.paramLoudness == -4
+        and ref.voice.vocalModeParams.Soft.pitch == 20 and ref.voice.singers == 2,
+        "reference Voice did not retain the requested parameters")
+    local repeated = call("update_group", requested)
+    assert(repeated:find('"alreadySatisfied":true', 1, true) and repeated:find('"changedCount":0', 1, true)
+        and repeated:find('"undoRecordCount":0', 1, true) and project.undo == undoBefore + 2,
+        "unchanged reference Voice must not count as an edit or open Undo")
+    local mixed = callWrite("update_group", locator .. '"muted":true,"voice":{"paramLoudness":-4}}')
+    assert(ref.muted and mixed:find('"changedCount":1', 1, true), "only the changed mute field should count")
+    callWrite("update_group", locator .. '"muted":false,"voice":{"paramLoudness":0,"vocalModeParams":{"Soft":{"pitch":0}},"singers":1}}')
+    print("CASE:reference-voice-verified")
+end
 call("get_project_info","{}")
 local initialTimeAxis=call("get_time_axis","{}")
 assert(initialTimeAxis:find('"tempoMarkCount":1',1,true),"expected initial tempo map")
@@ -1940,8 +1973,17 @@ libraryPitchControl:setPitch(0.25)
 librarySource:addPitchControl(libraryPitchControl)
 librarySource:getParameter("loudness"):add(0,-2)
 call("list_note_groups","{}")
-callWrite("add_group_reference",'{"trackIndex":1,"trackFingerprint":"'..track1Fingerprint..'","targetGroupUuid":"'..libraryUuid..'","timeOffset":1411200000}')
+do
+    local undoBefore = project.undo
+    callExpectError("add_group_reference",
+        '{"trackIndex":1,"trackFingerprint":"' .. track1Fingerprint .. '","targetGroupUuid":"' ..
+        libraryUuid .. '","voice":{"singer":"Another voice"}}', "INVALID_ARGUMENT")
+    assert(project.undo == undoBefore and project.tracks[1]:getNumGroups() == 1,
+        "unsupported singer must not create a reference")
+end
+callWrite("add_group_reference",'{"trackIndex":1,"trackFingerprint":"'..track1Fingerprint..'","targetGroupUuid":"'..libraryUuid..'","timeOffset":1411200000,"voice":{"paramLoudness":-1}}')
 assert(project.tracks[1]:getNumGroups()==2,"library reference was not added")
+assert(project.tracks[1].refs[2].voice.paramLoudness == -1, "new reference lost the requested loudness")
 local linkedCloneUndoBefore=project.undo
 if crashProbeMode == "clone_group_reference.addGroupReference" then
     crashProbeArmed = true
@@ -3001,5 +3043,5 @@ end
     print("CASE:mixer-fx-read-only")
 end)()
 
-assert(project.undo==91,"expected 91 undo records, got "..project.undo)
+assert(project.undo==95,"expected 95 undo records, got "..project.undo)
 print("Mock SynthV smoke test passed")

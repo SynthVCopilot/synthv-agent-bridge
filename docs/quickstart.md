@@ -60,6 +60,34 @@ Leave the persistent script running. Use **Stop SynthV Agent Bridge** when you
 want to stop only the Bridge; avoid **Abort All Running Scripts** if you still
 need the optional Sidebar.
 
+### Optional Windows keyboard startup
+
+1. After rescanning the scripts, bind an unused shortcut to **Start SynthV Agent
+   Bridge**. For keyboard-only setup, exit SynthV, back up
+   `%APPDATA%\Dreamtonics\Synthesizer V Studio 2\settings\settings.xml` and find
+   the existing `ScriptItem` named `Start SynthV Agent Bridge` in a text editor.
+   Change only its `keyMapping` value, for example to `ctrl+alt+shift+f12`.
+   Save, restart SynthV and test the shortcut. You can use the shortcut alone.
+2. For one automatic start on a later launch, run this from the repository root,
+   replacing F12 with your binding. The helper supports Ctrl+Alt+Shift together
+   with one letter A–Z or function key F1–F12.
+
+   ```powershell
+   powershell.exe -NoProfile -File .\scripts\start-bridge-once.ps1 -Shortcut Ctrl+Alt+Shift+F12
+   ```
+
+3. Open one SynthV Studio 2 Pro instance or use Alt+Tab to focus its main
+   window. Release all keys and leave it focused. The helper sends the bound
+   shortcut at most once. Return to the terminal to read the result with a
+   screen reader. **Protocol v3 heartbeat confirmed** means the Lua Bridge is
+   running. Confirm the MCP connection separately in step 6.
+
+The helper exits on confirmation or after 60 seconds (`-WaitSeconds 1` to
+`300`). A pending stop or a Bridge stopped in this editor session requires
+manual startup. If the window, shortcut or session is ambiguous, check SynthV
+and use the Scripts menu. For a custom IPC directory, set the same absolute
+`SYNTHV_AGENT_BRIDGE_DIR` for SynthV, the helper and the MCP host before launch.
+
 ## 4. Choose the MCP host profile
 
 Both maintained profiles launch the same Runtime.

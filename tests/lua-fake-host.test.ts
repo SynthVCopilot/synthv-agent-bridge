@@ -83,6 +83,10 @@ function assertMarker(
   assert.match(result.output, new RegExp(`CASE:${marker}`, "u"));
 }
 
+test("Fake Host: reference Voice rejects unsupported fields and verifies effective changes", (context) => {
+  assertMarker(context, "reference-voice-verified");
+});
+
 test("Fake Host: shared Group content writes reject before Undo", (context) => {
   assertMarker(context, "shared-group-default-reject");
 });

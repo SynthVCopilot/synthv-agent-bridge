@@ -2314,6 +2314,53 @@ local function prepareGroupVoiceUpdate(reference, payload)
     return voiceUpdate, checks, expectedVocalModes, allowAdditionalVocalModes
 end
 
+-- Reference edits use the host's getVoice keys. Convert them to the same
+-- checked updates as set_group_voice before handing anything to setVoice.
+runtimeState.prepareReferenceVoice = function(reference, voice)
+    if voice == nil then return nil end
+    local payload = {}
+    local parameters = {}
+    local unison = {}
+    local names = {}
+    for name, definition in pairs(GROUP_VOICE_PARAMETERS) do
+        names[definition.hostKey] = name
+    end
+    for key, value in pairs(voice) do
+        if not isProvided(value) then
+            raiseBridgeError("INVALID_ARGUMENT", "Voice properties cannot be null", { field = "voice." .. key })
+        elseif names[key] then
+            parameters[names[key]] = value
+        elseif key == "singers" or key == "spacing" then
+            unison[key] = value
+        elseif key == "vocalModeParams" then
+            payload.vocalModes = json.array()
+            for name, axes in pairs(requireObject(value, "voice.vocalModeParams")) do
+                local mode = { name = name }
+                for axis, amount in pairs(requireObject(axes, "voice.vocalModeParams." .. name)) do
+                    if axis == "name" or not isProvided(amount) then
+                        raiseBridgeError("INVALID_ARGUMENT", "Invalid Vocal Mode axis", { field = axis })
+                    end
+                    mode[axis] = amount
+                end
+                table.insert(payload.vocalModes, mode)
+            end
+        else
+            raiseBridgeError("INVALID_ARGUMENT",
+                "Unsupported voice field: " .. key .. ". Select the singer in SynthV.",
+                { field = "voice." .. key })
+        end
+    end
+    if next(parameters) then payload.parameters = parameters end
+    if next(unison) then payload.experimentalUnison = unison end
+    local update, checks, modes, allowAdditional = prepareGroupVoiceUpdate(reference, payload)
+    return {
+        update = update,
+        matches = function(rawVoice)
+            return runtimeState.groupVoiceChecksSatisfied(rawVoice, checks, modes, allowAdditional)
+        end
+    }
+end
+
 local function serializeAutomation(group, parameterName, breadcrumbPrefix)
     if breadcrumbPrefix then
         runtimeState.writeCrashBreadcrumb(
@@ -4689,7 +4736,13 @@ function handlers.add_group_reference(payload)
     if timeOffset ~= nil then reference:setTimeOffset(timeOffset) end
     if pitchOffset ~= nil then reference:setPitchOffset(pitchOffset) end
     if muted ~= nil then reference:setMuted(muted) end
-    if voice ~= nil then reference:setVoice(voice) end
+    local voicePlan = runtimeState.prepareReferenceVoice(reference, voice)
+    if voicePlan then
+        reference:setVoice(voicePlan.update)
+        if not voicePlan.matches(safeCall(function() return reference:getVoice() end, nil)) then
+            raiseBridgeError("HOST_POSTCONDITION_FAILED", "SynthV did not retain the new reference's voice properties")
+        end
+    end
     if timeRange ~= nil then reference:setTimeRange(timeRange.onset, timeRange.duration) end
 
     local groupCountBefore = track:getNumGroups()
@@ -4712,6 +4765,7 @@ function handlers.add_group_reference(payload)
         or observedReference:isInstrumental()
         or not observedReference:getTarget()
         or observedReference:getTarget():getUUID() ~= group:getUUID()
+        or (voicePlan and not voicePlan.matches(safeCall(function() return observedReference:getVoice() end, nil)))
         or makeReferenceFingerprint(observedReference)
             ~= expectedReferenceFingerprint then
         raiseUndoRequiredPostconditionError(
@@ -7934,6 +7988,9 @@ function handlers.update_group(payload)
         raiseBridgeError("INVALID_ARGUMENT", "Instrumental references do not expose vocal voice properties")
     end
 
+    local voicePlan = runtimeState.prepareReferenceVoice(reference, voice)
+    local before = serializeGroup(reference, groupIndex, 0, 0)
+    local voiceChanged = voicePlan and not voicePlan.matches(before.voice)
     local function applyReferenceUpdates(target)
         if muted ~= nil then
             target:setMuted(muted)
@@ -7947,8 +8004,8 @@ function handlers.update_group(payload)
         if timeRange ~= nil then
             target:setTimeRange(timeRange.onset, timeRange.duration)
         end
-        if voice ~= nil then
-            target:setVoice(voice)
+        if voiceChanged then
+            target:setVoice(voicePlan.update)
         end
     end
 
@@ -7966,7 +8023,6 @@ function handlers.update_group(payload)
         })
     end
 
-    local before = serializeGroup(reference, groupIndex, 0, 0)
     local changedCount = 0
     if name ~= nil and before.name ~= name then
         changedCount = changedCount + 1
@@ -7983,7 +8039,7 @@ function handlers.update_group(payload)
     if timeRange ~= nil then
         changedCount = changedCount + 1
     end
-    if voice ~= nil then
+    if voiceChanged then
         changedCount = changedCount + 1
     end
     if scale ~= nil
@@ -8004,7 +8060,10 @@ function handlers.update_group(payload)
     end
 
     createUndoRecord(project)
-    applyReferenceUpdates(reference)
+    local applied, applyError = pcall(applyReferenceUpdates, reference)
+    if not applied then
+        raiseUndoRequiredExecutionError("update_group", applyError)
+    end
     if name ~= nil and group then
         group:setName(name)
     end
@@ -8012,6 +8071,11 @@ function handlers.update_group(payload)
         group:setScale({ root = scale.root, type = scale.type })
     end
     local observed = serializeGroup(reference, groupIndex, 0, 0)
+    if voicePlan and not voicePlan.matches(observed.voice) then
+        raiseUndoRequiredPostconditionError(
+            "update_group", "SynthV did not retain the requested Group voice properties", { field = "voice" }
+        )
+    end
     if name ~= nil and observed.name ~= name then
         raiseBridgeError(
             "HOST_POSTCONDITION_FAILED",

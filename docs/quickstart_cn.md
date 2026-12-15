@@ -58,6 +58,32 @@ npm run install:synthv -- --target "C:\SynthV脚本目录" --without-sidebar
 常驻脚本需保持运行。只停止 Bridge 时使用 **Stop SynthV Agent Bridge**；若还要
 保留可选 Sidebar，不要使用 **中止所有正在运行的脚本**。
 
+### Windows 键盘启动（可选）
+
+1. 重新扫描脚本后，给 **Start SynthV Agent Bridge** 绑定一个空闲快捷键。
+   若全程用键盘操作，可退出 SynthV，备份
+   `%APPDATA%\Dreamtonics\Synthesizer V Studio 2\settings\settings.xml`，
+   在文本编辑器中搜索 `Start SynthV Agent Bridge`，只修改对应 `ScriptItem`
+   已有的 `keyMapping` 属性，例如 `ctrl+alt+shift+f12`。保存后重启 SynthV，
+   按一次快捷键测试。以后可直接用这个快捷键启动。
+2. 若希望下次打开 SynthV 时自动启动一次，在仓库根目录运行下列命令。
+   把 F12 换成实际绑定的按键，支持 Ctrl+Alt+Shift 加一个字母 A–Z 或功能键 F1–F12。
+
+   ```powershell
+   powershell.exe -NoProfile -File .\scripts\start-bridge-once.ps1 -Shortcut Ctrl+Alt+Shift+F12
+   ```
+
+3. 打开一个 Synthesizer V Studio 2 Pro，或按 Alt+Tab 切到它的主窗口。
+   松开所有按键，保持窗口在前台。辅助脚本最多发送一次已绑定的快捷键。
+   返回终端后，用读屏软件查看结果。读到 **Protocol v3 heartbeat confirmed**
+   表示 Lua 桥已运行。再按第 6 步确认 MCP 连接。
+
+辅助脚本确认心跳后退出，默认等待 60 秒，可用 `-WaitSeconds` 指定 1 到 300 秒。
+若已请求停止，或本次打开 SynthV 后曾主动停止桥，请手动启动。
+窗口、快捷键或会话归属不明确时，检查 SynthV 并使用脚本菜单。
+使用自定义 IPC 目录时，启动前给 SynthV、辅助脚本和 MCP 宿主设置相同的
+`SYNTHV_AGENT_BRIDGE_DIR` 绝对路径。
+
 ## 4. 选择 MCP 宿主配置
 
 两个正式配置启动的是同一份 Runtime。

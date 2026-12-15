@@ -251,6 +251,50 @@ test("sv_describe publishes cloneIntent without legacy clone booleans", async (c
   }
 });
 
+test("sv_command rejects unsupported reference Voice before IPC and preserves valid host fields", async (context) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "synthv-v3-reference-voice-"));
+  const config = loadConfig({ SYNTHV_AGENT_BRIDGE_DIR: directory }, directory);
+  await writeStatus(config);
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const server = createServer(config);
+  const client = new Client({ name: "reference-voice", version: "1.0.0" });
+  context.after(async () => {
+    await client.close();
+    await server.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  });
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+  const target = { trackIndex: 1, groupIndex: 1, referenceFingerprint: "ref" };
+  for (const [action, args] of [
+    ["update_group", target],
+    ["add_group_reference", { trackIndex: 1, trackFingerprint: "track", targetLibraryIndex: 1 }],
+  ] as const) {
+    for (const voice of [
+      { singer: "Another voice", paramLoudness: -2 },
+      { vocalModeParams: { Soft: { pitch: 55, unknown: 1 } } },
+      {},
+    ]) {
+      const result = toolJson(await client.callTool({
+        name: "sv_command",
+        arguments: { action, args: { ...args, voice } },
+      }));
+      assert.equal(result.wrote, false);
+      assert.equal((result.error as { code: string }).code, "INVALID_ARGUMENT");
+      if ("singer" in voice) assert.match(JSON.stringify(result.error), /Select the singer in SynthV/);
+      await assert.rejects(fs.access(config.paths.requestFile), { code: "ENOENT" });
+    }
+  }
+
+  const voice = { paramLoudness: -2, vocalModeParams: { Soft: { pitch: 55 } }, singers: 2 };
+  const [command, payload] = await Promise.all([
+    client.callTool({ name: "sv_command", arguments: { action: "update_group", args: { ...target, voice } } }),
+    serveOneCloneCommand(config),
+  ]);
+  assert.equal(toolJson(command).outcome, "changed");
+  assert.deepEqual(payload.voice, voice);
+});
+
 test("sv_describe and sv_command expose only script-data writes", async (context) => {
   const directory = await fs.mkdtemp(
     path.join(os.tmpdir(), "synthv-v3-script-data-command-"),

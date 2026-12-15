@@ -140,12 +140,19 @@ MCP 服务器只注册 6 个工具，下面所有 SynthV 动作都通过其中�
   之后的写入会返回 `SYNTHV_SESSION_CHANGED`；重新读取可以立即进行，并会带上
   `sessionReset`。
 
-紧凑模式的读取会返回简短的**守卫令牌（Guard Token）**，代替冗长的指纹：
+**示例：修改一个音符的语言。** 用 `sv_query` 读取第 1 轨第 1 组的第 1 个音符。
+批量修改时，把同组所有目标音符的索引放进 `noteIndices`。
 
-- 把音符的 `guardToken` 传给 `set_note_phoneme_properties`；
-- 把曲线的令牌作为 `expectedGuardToken` 传给 `set_automation_points`。
+```json
+{"action":"get_note_phoneme_data","contextMode":"writeIntent","args":{"trackIndex":1,"groupIndex":1,"noteIndices":[1]}}
+```
 
-令牌只存在于当前的 MCP 进程中，收到 `UNKNOWN_GUARD_TOKEN` 就需要重新读取。
+核对返回的音符后，把 `<contextId>` 换成这次读取返回的 `contextId`，在同一会话中
+调用 `sv_command`。服务器会按音符索引自动补全指纹。
+
+```json
+{"action":"set_note_phoneme_properties","contextId":"<contextId>","args":{"edits":[{"noteIndex":1,"changes":{"languageOverride":"japanese"}}]}}
+```
 
 音符指纹涵盖以下内容：
 
@@ -223,12 +230,16 @@ MCP 服务器只注册 6 个工具，下面所有 SynthV 动作都通过其中�
 `startSeconds`/`endSeconds` 范围过滤。只需要守卫或用户覆盖值时，传
 `includeComputedPhonemes: false`，可以省掉整组音素的计算。
 
-**紧凑模式。** `get_note_phoneme_data`、`get_automation`、`sample_automation`、
-`set_note_phoneme_properties` 和 `set_automation_points` 都接受
-`responseMode: "compact"`。紧凑模式下，写入只返回计数和新的守卫令牌，不返回完整
-的音符或曲线。
+`sv_query` 对 `get_note_phoneme_data`、`get_automation` 和 `sample_automation`
+使用紧凑结果。MCP v3 把音符和曲线守卫保存在 Context 中。编辑音素或曲线时，
+把 `contextId` 放在 `sv_command` 顶层。
 
 ## 与宿主相关的行为
+
+**歌声参数。** `update_group` 和 `add_group_reference` 的 `voice` 只接受
+`paramLoudness`、`paramTension`、`paramBreathiness`、`paramGender`、
+`paramToneShift`、`vocalModeParams` 及宿主支持的合唱参数 `singers`（人数）和 `spacing`（间距）。
+Bridge 会拒绝 `voice.singer` 等未知字段。切换声库请在 SynthV 里选择歌手。
 
 - **数值范围来自宿主。** 自动化数值按实时的 `getDefinition().range` 校验，不同
   SynthV 版本、不同参数的范围都可能不同，例如 SynthV 2.3.0 上的 `tension` 是

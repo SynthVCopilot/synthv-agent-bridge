@@ -142,10 +142,19 @@ A write needs proof that its target has not changed since it was read.
   and Guard Token. A write then fails with `SYNTHV_SESSION_CHANGED`. A fresh
   read works immediately and reports `sessionReset`.
 
-Compact reads return short **Guard Tokens** instead of long fingerprints. Pass a
-note's `guardToken` to `set_note_phoneme_properties`, or a curve's token as
-`expectedGuardToken` to `set_automation_points`. Tokens live only in the
-current MCP process. `UNKNOWN_GUARD_TOKEN` means read again.
+**Example: change the language of one note.** Use `sv_query` to read the first
+note in Track 1, Group 1. For a batch, include all target indices in `noteIndices`.
+
+```json
+{"action":"get_note_phoneme_data","contextMode":"writeIntent","args":{"trackIndex":1,"groupIndex":1,"noteIndices":[1]}}
+```
+
+Check the returned notes. Replace `<contextId>` with the result's `contextId`
+and call `sv_command` in the same session. The server supplies each fingerprint.
+
+```json
+{"action":"set_note_phoneme_properties","contextId":"<contextId>","args":{"edits":[{"noteIndex":1,"changes":{"languageOverride":"japanese"}}]}}
+```
 
 A note fingerprint covers:
 
@@ -233,12 +242,17 @@ tuning:
 `startSeconds`/`endSeconds` range. Pass `includeComputedPhonemes: false` when
 you only need guards or user overrides; it skips the whole-Group computation.
 
-**Compact mode.** `get_note_phoneme_data`, `get_automation`,
-`sample_automation`, `set_note_phoneme_properties` and `set_automation_points`
-accept `responseMode: "compact"`. Compact writes return counts and replacement
-Guard Tokens instead of full notes or curves.
+`sv_query` uses compact results for `get_note_phoneme_data`, `get_automation`
+and `sample_automation`. MCP v3 keeps note and curve guards in the Context.
+Pass `contextId` at the top level of `sv_command` for phoneme and curve edits.
 
 ## Host-specific behavior
+
+**Voice fields.** The `voice` object in `update_group` and `add_group_reference`
+accepts `paramLoudness`, `paramTension`, `paramBreathiness`, `paramGender`,
+`paramToneShift`, `vocalModeParams` and, where supported, the Unison fields
+`singers` (voice count) and `spacing`. The Bridge rejects unknown fields,
+including `voice.singer`. Select the singer in SynthV to change the voicebank.
 
 - **Ranges come from the host.** Automation values are validated against the
   live `getDefinition().range`, which differs by SynthV version and parameter.

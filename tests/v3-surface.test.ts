@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { compactPhonemeGuards } from "../src/compact-results.js";
 import { GuardTokenStore } from "../src/guard-token-store.js";
+import { failedOutcome } from "../src/v3-command-kernel.js";
 import { V3ContextStore as V2ContextStore } from "../src/v3-context-store.js";
 import {
   V3SessionTracker as V2SessionTracker,
@@ -1182,6 +1184,46 @@ test("v3 Pitch Control arrays expand without being read as tuning objects", () =
   assert.deepEqual(deleted.pitchControls, [
     { pitchControlIndex: 1, fingerprint: "pitch-1" },
   ]);
+});
+
+test("v3 phoneme edits explain missing guards and recover with a scoped read", () => {
+  const contexts = new V2ContextStore();
+  const guards = new GuardTokenStore();
+  const locator = { trackIndex: 2, groupIndex: 3 };
+  const action = "set_note_phoneme_properties";
+  const changes = { languageOverride: "japanese" };
+  const edits = [{ noteIndex: 4, changes }];
+
+  assert.throws(
+    () => v2Testing.expandContext(action, { ...locator, edits }, undefined, contexts),
+    (error: unknown) => {
+      const failure = failedOutcome(error, "verified");
+      assert.equal(failure.wrote, false);
+      const { hint } = (failure.error as { details: { hint: string } }).details;
+      assert.match(hint, /sv_query.*get_note_phoneme_data.*writeIntent.*noteIndices.*contextId.*sv_command/);
+      assert.deepEqual(failure.error, {
+        code: "BRIDGE_PROTOCOL_ERROR",
+        message: "edits[1].fingerprint is required without a writeIntent contextId",
+        details: {
+          field: "edits[].fingerprint",
+          canonical: "noteIndex",
+          hint,
+        },
+      });
+      return true;
+    },
+  );
+
+  const read = compactPhonemeGuards({
+    ...locator,
+    groupUuid: GROUP_UUID,
+    notes: [{ noteIndex: 4, fingerprint: "note-4" }],
+  }, guards) as Record<string, unknown>;
+  v2Testing.addNestedContexts("get_note_phoneme_data", read, contexts, guards, "writeIntent");
+  assert.deepEqual(read.notes, [{ noteIndex: 4 }]);
+  assert.ok(typeof read.contextId === "string");
+  const command = v2Testing.expandContext(action, { edits }, read.contextId, contexts, "writeIntent");
+  assert.deepEqual(command.edits, [{ noteIndex: 4, changes, fingerprint: "note-4" }]);
 });
 
 test("v3 note guards fail closed in TypeScript without a Context", () => {

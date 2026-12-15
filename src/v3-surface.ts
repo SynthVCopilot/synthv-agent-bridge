@@ -624,6 +624,7 @@ function assertGuardArrayResolved(
   args: JsonRecord,
   field: string,
   canonical: "noteIndex" | "pitchControlIndex",
+  hint?: string,
 ): void {
   if (!Array.isArray(args[field])) {
     return;
@@ -635,7 +636,7 @@ function assertGuardArrayResolved(
     }
     throw new BridgeProtocolError(
       `${field}[${position + 1}].fingerprint is required without a writeIntent contextId`,
-      { field: `${field}[].fingerprint`, canonical },
+      { field: `${field}[].fingerprint`, canonical, ...(hint ? { hint } : {}) },
     );
   });
 }
@@ -646,7 +647,10 @@ function assertGuardsResolved(action: string, args: JsonRecord): void {
     return;
   }
   if (contextExpansion.noteArrayField !== undefined) {
-    assertGuardArrayResolved(args, contextExpansion.noteArrayField, "noteIndex");
+    const hint = action === "set_note_phoneme_properties"
+      ? 'Call sv_query with action "get_note_phoneme_data", contextMode "writeIntent" and args {trackIndex, groupIndex, noteIndices} for the target notes. Pass the returned contextId at the top level of sv_command, alongside action and args.'
+      : undefined;
+    assertGuardArrayResolved(args, contextExpansion.noteArrayField, "noteIndex", hint);
   }
   if (contextExpansion.pitchArrayField !== undefined) {
     assertGuardArrayResolved(

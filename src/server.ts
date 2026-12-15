@@ -120,6 +120,42 @@ const experimentalUnisonChangesSchema = z
     { message: "At least one experimental Unison field must be changed." },
   );
 
+const referenceVoiceSchema = z
+  .strictObject(
+    {
+      paramLoudness: groupVoiceParameterChangesSchema.shape.loudness,
+      paramTension: groupVoiceParameterChangesSchema.shape.tension,
+      paramBreathiness: groupVoiceParameterChangesSchema.shape.breathiness,
+      paramGender: groupVoiceParameterChangesSchema.shape.gender,
+      paramToneShift: groupVoiceParameterChangesSchema.shape.toneShift,
+      ...experimentalUnisonChangesSchema.shape,
+      vocalModeParams: z
+        .record(
+          vocalModeChangesSchema.shape.name,
+          z.strictObject({
+            pitch: vocalModeChangesSchema.shape.pitch,
+            timbre: vocalModeChangesSchema.shape.timbre,
+            pronunciation: vocalModeChangesSchema.shape.pronunciation,
+          }).refine((axes) => Object.keys(axes).length > 0, {
+            message: "Supply at least one Vocal Mode axis.",
+          }),
+        )
+        .refine((modes) => Object.keys(modes).length > 0, {
+          message: "Supply at least one Vocal Mode.",
+        })
+        .optional(),
+    },
+    {
+      error: (issue) => issue.code === "unrecognized_keys"
+        ? `Unsupported voice field(s): ${issue.keys.join(", ")}. Select the singer in SynthV.`
+        : undefined,
+    },
+  )
+  .refine((voice) => Object.keys(voice).length > 0, {
+    message: "Supply at least one voice property.",
+  })
+  .describe("Group Voice defaults, Vocal Mode axes and supported Unison fields. Select the singer in SynthV.");
+
 const phonemeAttributeSchema = z
   .object({
     leftOffset: z.number().finite().optional(),
@@ -1145,7 +1181,7 @@ export function createServer(config: BridgeConfig): McpServer {
         timeRange: z
           .object({ onset: blickSchema, duration: durationSchema })
           .optional(),
-        voice: z.record(z.string(), z.unknown()).optional(),
+        voice: referenceVoiceSchema.optional(),
       },
       annotations: {
         readOnlyHint: false,
@@ -1242,7 +1278,7 @@ export function createServer(config: BridgeConfig): McpServer {
     {
       title: "Get SynthV Note Phoneme Data",
       description:
-        "Read user phoneme overrides, phoneset and per-phoneme attributes together with computed phonemes and selection state. Prefer responseMode compact with noteIndices or startSeconds/endSeconds for tuning; compact notes return short Guard Tokens.",
+        "Read user phoneme overrides, phoneset, per-phoneme attributes, computed phonemes and selection state. Scope by noteIndices or startSeconds/endSeconds. To edit those notes, set contextMode=writeIntent on sv_query and pass its contextId to sv_command.",
       inputSchema: {
         ...groupLocatorShape,
         offset: z.number().int().min(0).default(0),
@@ -1685,7 +1721,7 @@ export function createServer(config: BridgeConfig): McpServer {
             duration: durationSchema,
           })
           .optional(),
-        voice: z.record(z.string(), z.unknown()).optional(),
+        voice: referenceVoiceSchema.optional(),
       },
       annotations: {
         readOnlyHint: false,
@@ -2077,7 +2113,7 @@ export function createServer(config: BridgeConfig): McpServer {
     {
       title: "Set SynthV Note Phoneme Properties",
       description:
-        "Safely edit fingerprint- or Guard-verified phoneme sequences, language/phoneset overrides, syllable timing, and per-phoneme timing/strength attributes. Compact mode returns only counts and fresh Guard Tokens.",
+        "Edit phoneme sequences, language/phoneset overrides, syllable timing and per-phoneme timing/strength. Read get_note_phoneme_data with sv_query contextMode=writeIntent. Pass the returned contextId at the top level of sv_command and supply only noteIndex and changes in each edit.",
       inputSchema: {
         ...groupLocatorShape,
         requireCurrentEditorGroup: z
